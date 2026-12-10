@@ -1,0 +1,41 @@
+version: '3.8'
+
+services:
+  # Сервис базы данных
+  db:
+    image: postgres:14-alpine
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=my_secret_password # Придумайте свой пароль
+      - POSTGRES_DB=travel_planner
+    volumes:
+      # Чтобы данные не пропадали при перезапуске контейнера
+      - postgres_data:/var/lib/postgresql/data/
+    # Проверка, что база готова принимать подключения
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d travel_planner"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Сервис вашего веб-приложения
+  web:
+    build: .  # Собираем образ из Dockerfile в текущей директории
+    ports:
+      - "5000:5000" # Пробрасываем порт 5000 из контейнера наружу
+    # Ждём, пока база данных будет здорова, прежде чем запускать Flask
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Передаём переменные окружения, чтобы ваше приложение подключилось к БД
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_USER=postgres
+      - DB_PASSWORD=my_secret_password # Должен совпадать с паролем выше
+      - DB_NAME=travel_planner
+      - SECRET_KEY=your_super_secret_key # Задайте свой ключ для сессий
+
+# Объявляем том для хранения данных БД
+volumes:
+  postgres_data:
